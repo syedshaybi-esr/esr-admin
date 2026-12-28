@@ -4,6 +4,7 @@ import { DevSignIn } from "@/components/DevSignIn";
 import { MagicLinkForm } from "@/components/MagicLinkForm";
 import { getSession, isActiveAdmin, NO_ADMIN_ACCESS } from "@/lib/auth";
 import { safeNext } from "@/lib/format";
+import { googleSignInEnabled } from "@/lib/providers";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -15,6 +16,8 @@ export default async function LoginPage({ searchParams }: Props) {
 
   const { user, profile } = await getSession();
   if (user && isActiveAdmin(profile)) redirect(next);
+
+  const google = await googleSignInEnabled();
 
   return (
     <main className="wrap">
@@ -33,13 +36,17 @@ export default async function LoginPage({ searchParams }: Props) {
             </div>
           )}
           <MagicLinkForm action={sendAdminMagicLink} label="Admin email address" next={next} destination="admin workspace" />
-          <p style={{ textAlign: "center" }}>or</p>
-          <form action={signInWithGoogle}>
-            <input type="hidden" name="next" value={next} />
-            <button className="outline" style={{ width: "100%" }}>
-              <span className="google-icon">G</span> &nbsp; Continue with Google
-            </button>
-          </form>
+          {google && (
+            <>
+              <p style={{ textAlign: "center" }}>or</p>
+              <form action={signInWithGoogle}>
+                <input type="hidden" name="next" value={next} />
+                <button className="outline" style={{ width: "100%" }}>
+                  <span className="google-icon">G</span> &nbsp; Continue with Google
+                </button>
+              </form>
+            </>
+          )}
           <p style={{ fontSize: 12 }}>Only ESR team members with admin access can sign in here. Restaurant teams use the Business workspace in the ESR app.</p>
         </div>
         <DevSignIn next={next} defaultEmail="" />
