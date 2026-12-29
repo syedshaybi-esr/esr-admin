@@ -2,7 +2,7 @@ import Link from "next/link";
 import { OfferToggle } from "@/components/OfferToggle";
 import { DataTable, Pill, SectionHead, param, type SearchParams } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { OFFER_LABEL, money, offerState, todayPKT, type OfferState } from "@/lib/format";
+import { OFFER_LABEL, money, offerLimits, offerState, todayPKT, type OfferState } from "@/lib/format";
 import { restaurantOptions } from "@/lib/queries";
 import type { Offer } from "@/lib/types";
 
@@ -64,7 +64,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Searc
           <span key="t">
             <strong style={{ fontWeight: 600 }}>{o.title}</strong>
             <span className="muted" style={{ display: "block" }}>
-              {o.min_bill > 0 ? `Min. bill ${money(o.min_bill)} · ` : ""}cap {money(o.max_discount)}
+              {offerLimits(o, "cap") || "No minimum bill · no cap"}
             </span>
           </span>,
           o.restaurants ? (
@@ -75,7 +75,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Searc
             "—"
           ),
           `${o.discount_percent}%`,
-          `${o.start_date} → ${o.end_date}`,
+          `${o.start_date} → ${o.end_date ?? "no end date"}`,
           <span key="s">
             <Pill tone={o.state}>{OFFER_LABEL[o.state]}</Pill>
             {o.state === "live" && o.restaurants?.status === "inactive" && (

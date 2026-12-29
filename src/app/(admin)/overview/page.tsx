@@ -12,7 +12,7 @@ export default async function OverviewPage() {
     supabase.from("restaurants").select("id", head),
     supabase.from("restaurants").select("id", head).eq("status", "active"),
     supabase.from("reviews").select("id", head),
-    fetchAll<{ status: "active" | "paused"; start_date: string; end_date: string; restaurants: { status: string } | null }>(
+    fetchAll<{ status: "active" | "paused"; start_date: string; end_date: string | null; restaurants: { status: string } | null }>(
       supabase,
       "offers",
       "id,status,start_date,end_date,restaurants(status)",

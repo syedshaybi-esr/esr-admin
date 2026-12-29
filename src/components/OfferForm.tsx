@@ -54,8 +54,8 @@ export function OfferForm({ offer, restaurants, defaultRestaurant, today }: { of
             <input name="start_date" type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
           <label className="field">
-            Valid until (PKT) *
-            <input name="end_date" type="date" required min={start} value={end} onChange={(e) => setEnd(e.target.value)} />
+            Valid until (PKT, leave empty for no end date)
+            <input name="end_date" type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
           <label className="field">
             Available days and times

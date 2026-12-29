@@ -27,7 +27,7 @@ export async function saveOffer(_: ActionResult | null, form: FormData): Promise
     max_discount: int(form, "max_discount"),
     status: str(form, "status") === "paused" ? "paused" : "active",
     start_date: str(form, "start_date"),
-    end_date: str(form, "end_date"),
+    end_date: str(form, "end_date") || null,
     available_days: str(form, "available_days") || "Every day",
     terms: str(form, "terms"),
   };
@@ -36,8 +36,9 @@ export async function saveOffer(_: ActionResult | null, form: FormData): Promise
   if (!(record.discount_percent >= 1 && record.discount_percent <= 90)) return { ok: false, error: "Discount must be between 1% and 90%." };
   if (!(record.min_bill >= 0)) return { ok: false, error: "Minimum bill must be PKR 0 or more." };
   if (!(record.max_discount >= 1)) return { ok: false, error: "Maximum discount must be at least PKR 1." };
-  if (!DATE.test(record.start_date) || !DATE.test(record.end_date)) return { ok: false, error: "Choose the start and end dates." };
-  if (record.end_date < record.start_date) return { ok: false, error: "End date can’t be before the start date." };
+  if (!DATE.test(record.start_date)) return { ok: false, error: "Choose the start date." };
+  if (record.end_date && !DATE.test(record.end_date)) return { ok: false, error: "Enter a valid end date, or leave it empty." };
+  if (record.end_date && record.end_date < record.start_date) return { ok: false, error: "End date can’t be before the start date." };
 
   const { data: restaurant } = await ctx.supabase.from("restaurants").select("id").eq("id", record.restaurant_id).maybeSingle();
   if (!restaurant) return { ok: false, error: "Choose a valid restaurant." };

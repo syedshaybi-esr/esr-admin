@@ -26,7 +26,7 @@ export function offerState(
   restaurantActive = true,
 ): OfferState {
   if (o.status !== "active") return "paused";
-  return o.start_date <= today && o.end_date >= today && restaurantActive ? "live" : "outside";
+  return o.start_date <= today && (o.end_date === null || o.end_date >= today) && restaurantActive ? "live" : "outside";
 }
 
 /** An awaiting voucher past its expiry is shown as expired (nothing flips it in the database). */
@@ -89,4 +89,15 @@ export function plainError(message: string | undefined | null) {
   if (/violates foreign key/i.test(m)) return "The linked record no longer exists. Refresh and try again.";
   if (/JWT|session/i.test(m)) return "Your session has expired. Sign in again.";
   return m || "Something went wrong. Please try again.";
+}
+
+/** Offers imported from the partner list have no maximum saving; they store this sentinel instead. */
+export const NO_CAP = 1_000_000;
+
+/** "Minimum bill PKR 500 · Maximum saving PKR 2,500", leaving out the parts that don't apply. */
+export function offerLimits(o: { min_bill: number; max_discount: number }, cap = "Maximum saving") {
+  const parts = [];
+  if (o.min_bill > 0) parts.push(`Minimum bill ${money(o.min_bill)}`);
+  if (o.max_discount < NO_CAP) parts.push(`${cap} ${money(o.max_discount)}`);
+  return parts.join(" · ");
 }
