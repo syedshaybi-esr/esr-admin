@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { shrinkImage } from "@/lib/image";
 import { createClient } from "@/lib/supabase/client";
-import { BUCKET, IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/lib/storage";
+import { BUCKET } from "@/lib/storage";
 
 const MAX_TOTAL = 10;
-const MAX_BATCH = 5;
 
 /** Upload, remove and reorder restaurant photos. The first image is the cover. Value goes out as a JSON hidden field. */
 export function ImageManager({ restaurantId, initial, name = "images" }: { restaurantId: string; initial: string[]; name?: string }) {
@@ -13,77 +13,74 @@ export function ImageManager({ restaurantId, initial, name = "images" }: { resta
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
+  // Photos are shrunk in the browser (the bucket takes files under 1 MB) and uploaded as soon as they're picked.
   async function upload(list: FileList | null) {
     setError(null);
-    const files = Array.from(list ?? []);
+    const files = Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
-    if (files.length > MAX_BATCH) return setError(`Upload up to ${MAX_BATCH} images at a time.`);
-    if (images.length + files.length > MAX_TOTAL) return setError(`A restaurant can have up to ${MAX_TOTAL} images. Remove some first.`);
-    const bad = files.find((f) => f.size > MAX_IMAGE_BYTES || !IMAGE_TYPES.includes(f.type));
-    if (bad) return setError(`“${bad.name}” isn’t allowed. Use JPG, PNG or WebP images under 1 MB.`);
+    if (images.length + files.length > MAX_TOTAL) return setError(`A restaurant can have up to ${MAX_TOTAL} photos. Remove some first.`);
 
     setUploading(true);
     const storage = createClient().storage.from(BUCKET);
     const urls: string[] = [];
-    for (const file of files) {
-      const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-      const path = `${restaurantId}/${crypto.randomUUID()}.${ext}`;
-      const { error: e } = await storage.upload(path, file, { contentType: file.type });
-      if (e) {
-        setError(`Upload failed for “${file.name}”: ${e.message}`);
-        break;
+    try {
+      for (const file of files) {
+        const blob = await shrinkImage(file);
+        const path = `${restaurantId}/${crypto.randomUUID()}.jpg`;
+        const { error: e } = await storage.upload(path, blob, { contentType: "image/jpeg" });
+        if (e) throw new Error(`Upload failed for “${file.name}”: ${e.message}`);
+        urls.push(storage.getPublicUrl(path).data.publicUrl);
       }
-      urls.push(storage.getPublicUrl(path).data.publicUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      if (urls.length) setImages((prev) => [...prev, ...urls]);
+      setUploading(false);
     }
-    setImages((prev) => [...prev, ...urls]);
-    setUploading(false);
   }
 
-  const move = (i: number, by: number) =>
-    setImages((prev) => {
-      const next = [...prev];
-      [next[i], next[i + by]] = [next[i + by], next[i]];
-      return next;
-    });
+  const makeCover = (src: string) => setImages((prev) => [src, ...prev.filter((x) => x !== src)]);
+  const remove = (src: string) => setImages((prev) => prev.filter((x) => x !== src));
 
   return (
     <div className="field wide">
-      Photos (first one is the cover)
+      Photos <small>(the first photo is the cover · changes are kept when you save)</small>
       <input type="hidden" name={name} value={JSON.stringify(images)} />
-      {images.length ? (
-        <div className="thumbs">
-          {images.map((src, i) => (
-            <div className="thumb" key={src}>
-              <img src={src} alt={`Restaurant photo ${i + 1}`} />
-              {i === 0 && <span className="cover">Cover</span>}
-              <div className="tools">
-                <button type="button" aria-label="Move left" disabled={i === 0} onClick={() => move(i, -1)}>
-                  ←
+      <div className="photo-grid">
+        {images.map((src, i) => (
+          <figure className="photo-tile" key={src}>
+            <img src={src} alt={i === 0 ? "Cover photo" : `Restaurant photo ${i + 1}`} />
+            {i === 0 && <span className="photo-cover">Cover</span>}
+            <figcaption>
+              {i > 0 && (
+                <button type="button" onClick={() => makeCover(src)}>
+                  Make cover
                 </button>
-                <button type="button" aria-label="Move right" disabled={i === images.length - 1} onClick={() => move(i, 1)}>
-                  →
-                </button>
-                <button type="button" aria-label="Remove photo" onClick={() => setImages((p) => p.filter((x) => x !== src))}>
-                  ✕
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="muted">No photos yet. Diners see a stock photo until you add one.</p>
-      )}
-      <input
-        type="file"
-        accept={IMAGE_TYPES.join(",")}
-        multiple
-        disabled={uploading}
-        onChange={(e) => {
-          upload(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <span className="muted">{uploading ? "Uploading…" : `Up to ${MAX_BATCH} at a time, JPG/PNG/WebP, 1 MB each. Changes are kept when you save.`}</span>
+              )}
+              <button type="button" aria-label="Remove photo" onClick={() => remove(src)}>
+                Remove
+              </button>
+            </figcaption>
+          </figure>
+        ))}
+        {images.length < MAX_TOTAL && (
+          <label className="photo-add">
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={uploading}
+              onChange={(e) => {
+                upload(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <span>{uploading ? "Uploading…" : "+ Add photos"}</span>
+            <small>JPG, PNG or WebP</small>
+          </label>
+        )}
+      </div>
+      {!images.length && <p className="muted">No photos yet. Diners see a stock photo until you add one.</p>}
       {error && <p className="error-text">{error}</p>}
     </div>
   );
